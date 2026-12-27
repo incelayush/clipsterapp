@@ -1,0 +1,151 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id               String             @id @default(cuid())
+  username         String             @unique
+  email            String             @unique
+  passwordHash     String
+  role             String             @default("CLIPPER") // ADMIN | BRAND | CLIPPER
+  balance          Float              @default(0)
+  lifetimeEarnings Float              @default(0)
+  totalPosts       Int                @default(0)
+  totalViews       Int                @default(0)
+  createdAt        DateTime           @default(now())
+
+  connectedAccounts ConnectedAccount[]
+  campaigns         Campaign[]        @relation("BrandCampaigns")
+  submissions       Submission[]
+  bookmarks         CampaignBookmark[]
+  payouts           PayoutRequest[]
+  notifications     Notification[]
+  messages          Message[]
+}
+
+model ConnectedAccount {
+  id         String  @id @default(cuid())
+  userId     String
+  platform   String  // tiktok | instagram | youtube | x
+  handle     String
+  followers  Int     @default(0)
+  connected  Boolean @default(true)
+  metaCode   String  @default("")
+  statusNote String  @default("")
+  redirectUrl String @default("")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Campaign {
+  id              String   @id @default(cuid())
+  title           String
+  category        String   // Music | Clipping | Logo | UGC
+  niche           String
+  platforms       String   // JSON array e.g. ["tiktok","instagram","youtube"]
+  thumbnailUrl    String
+  bannerUrl       String
+  sourceAssetUrl  String   @default("")
+  cpmRate         Float    // e.g. 1000 means $1,000 per 1M views (or per 1k if cpmUnit == "1k")
+  cpmUnit         String   @default("1M") // "1M" | "1k"
+  totalBudget     Float
+  remainingBudget Float
+  maxPerPost      Float    @default(200)
+  maxPerAccount   Float    @default(1000)
+  minViewsToPay   Int      @default(1000)
+  audienceReq     String   @default("Europe + US ≥ 40%")
+  requirementsDo  String   // JSON array
+  requirementsDont String  // JSON array
+  rules           String   // JSON array
+  discordUrl      String   @default("")
+  isFeatured      Boolean  @default(false)
+  isRestricted    Boolean  @default(false)
+  status          String   @default("ACTIVE") // ACTIVE | PAUSED | ENDED
+  creatorId       String
+  createdAt       DateTime @default(now())
+  endsAt          DateTime?
+
+  creator     User               @relation("BrandCampaigns", fields: [creatorId], references: [id])
+  submissions Submission[]
+  bookmarks   CampaignBookmark[]
+}
+
+model CampaignBookmark {
+  id         String @id @default(cuid())
+  userId     String
+  campaignId String
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, campaignId])
+}
+
+model Submission {
+  id            String   @id @default(cuid())
+  campaignId    String
+  userId        String
+  platform      String   // tiktok | instagram | youtube | x
+  accountHandle String
+  clipUrl       String
+  status        String   @default("PENDING") // PENDING | APPROVED | REJECTED
+  manualViews   Int      @default(0)
+  earnedAmount  Float    @default(0)
+  reviewerNote  String   @default("")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model PayoutRequest {
+  id          String    @id @default(cuid())
+  userId      String
+  amount      Float
+  method      String    // PayPal | Amazon Gift Card | Visa Prepaid Card | USDT (ERC20) | Bank Transfer
+  destination String
+  status      String    @default("PENDING") // PENDING | PAID | REJECTED
+  createdAt   DateTime  @default(now())
+  paidAt      DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id         String   @id @default(cuid())
+  userId     String
+  title      String
+  body       String
+  type       String   @default("CAMPAIGN") // CAMPAIGN | SYSTEM | PAYOUT
+  isRead     Boolean  @default(false)
+  campaignId String?
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Message {
+  id         String   @id @default(cuid())
+  userId     String
+  senderName String   @default("Clipster Team")
+  body       String
+  isFromTeam Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AppSettings {
+  id                 Int     @id @default(1)
+  appName            String  @default("Clipster")
+  currencySymbol     String  @default("$")
+  minPayoutThreshold Float   @default(50)
+  heroBannerText     String  @default("")
+  generalRulesText   String  @default("All clips must be original edits, follow campaign requirements, and remain public for at least 30 days after payout.")
+}
