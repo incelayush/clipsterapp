@@ -1,6 +1,6 @@
 // Cloudflare Tunnel URL for Clipster server (port 3000)
 export const DEFAULT_TUNNEL_URL =
-  "https://game-frontier-otherwise-seasonal.trycloudflare.com";
+  "https://clipsterapp1.onrender.com";
 
 const SERVER_URL_KEY = "clipster_server_url";
 const USER_ID_KEY = "clipster_user_id";
